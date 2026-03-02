@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ASSET_TYPE_ICONS, BuildingIcon, AlertIcon } from './Icons';
+import { useI18n } from '../i18n';
 
 // Fallback emoji icons if SVG not available
 const ASSET_EMOJI = {
@@ -15,6 +16,7 @@ const ASSET_EMOJI = {
 };
 
 function AssetTreeNode({ asset, assets, relationships, selectedAsset, onSelectAsset, telemetry, alerts, level = 0 }) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(level < 2);
   
   // Find children (assets with this asset as parentId)
@@ -50,7 +52,7 @@ function AssetTreeNode({ asset, assets, relationships, selectedAsset, onSelectAs
         <span className="icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
           {IconComponent ? <IconComponent size={16} /> : fallbackEmoji}
         </span>
-        <span className="name">{asset.name}</span>
+        <span className="name">{t(`asset.${asset.id}`) !== `asset.${asset.id}` ? t(`asset.${asset.id}`) : asset.name}</span>
         {temp && <span style={{ fontSize: '0.7rem', marginLeft: '4px', color: '#88ccff' }}>{temp.toFixed(0)}°</span>}
         {co2 && <span style={{ fontSize: '0.7rem', marginLeft: '4px', color: co2 > 800 ? '#ffaa00' : '#88ff88' }}>{co2}ppm</span>}
         <span className={`status ${hasAlert ? 'warning' : asset.status}`} />

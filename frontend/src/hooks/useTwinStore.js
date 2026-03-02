@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 
-const API_BASE = '/api';
+// In production (sub-path deploy), API is at /digital-twin/api
+// In dev, Vite proxy handles /api -> backend
+const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, '');
+const API_BASE = `${BASE_PATH}/api`;
 
 export const useTwinStore = create((set, get) => ({
   twinState: null,
@@ -24,7 +27,8 @@ export const useTwinStore = create((set, get) => ({
   },
 
   connectWebSocket: () => {
-    const wsUrl = `ws://${window.location.hostname}:3001/ws`;
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${wsProtocol}//${window.location.host}${BASE_PATH}/ws`;
     const ws = new WebSocket(wsUrl);
     
     ws.onopen = () => {

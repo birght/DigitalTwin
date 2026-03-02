@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../i18n';
 import { 
   CATEGORY_ICONS, 
   TREND_ICONS,
@@ -21,6 +22,7 @@ const CATEGORY_EMOJI = {
 };
 
 function KPICard({ kpi }) {
+  const { t } = useI18n();
   const IconComponent = CATEGORY_ICONS[kpi.category] || ChartIcon;
   const TrendIcon = TREND_ICONS[kpi.trend] || TrendStableIcon;
   
@@ -35,7 +37,7 @@ function KPICard({ kpi }) {
         <span className="unit">{kpi.unit}</span>
       </div>
       <div className="meta">
-        <span>Target: {kpi.target} {kpi.unit}</span>
+        <span>{t('kpi.target')}: {kpi.target} {kpi.unit}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <TrendIcon size={14} />
           {kpi.trend}
@@ -46,6 +48,7 @@ function KPICard({ kpi }) {
 }
 
 function KPIPanel({ kpis }) {
+  const { t } = useI18n();
   // Group KPIs by category
   const categories = ['energy', 'comfort', 'iaq', 'operational', 'cost'];
   
@@ -64,7 +67,7 @@ function KPIPanel({ kpis }) {
               marginBottom: '0.5rem',
               marginTop: '0.5rem'
             }}>
-              {CATEGORY_ICONS[category]} {category}
+              {CATEGORY_ICONS[category]} {t(`kpi.${category}`)}
             </h4>
             {categoryKpis.map(kpi => (
               <KPICard key={kpi.id} kpi={kpi} />

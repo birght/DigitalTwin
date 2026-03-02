@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
 import { useTwinStore } from './hooks/useTwinStore';
+import { useI18n } from './i18n';
 import BuildingScene from './components/BuildingScene';
 import AssetTree from './components/AssetTree';
 import ControlPanel from './components/ControlPanel';
@@ -12,6 +13,7 @@ import './App.css';
 
 function App() {
   const { twinState, selectedAsset, loadTwinState, selectAsset, isConnected } = useTwinStore();
+  const { t, lang, toggleLang } = useI18n();
   const [activePanel, setActivePanel] = useState('controls');
 
   useEffect(() => {
@@ -21,8 +23,8 @@ function App() {
   if (!twinState) {
     return (
       <div className="loading">
-        <h2>Loading Digital Twin...</h2>
-        <p>Connecting to backend server...</p>
+        <h2>{t('app.loading.title')}</h2>
+        <p>{t('app.loading.desc')}</p>
       </div>
     );
   }
@@ -31,13 +33,28 @@ function App() {
     <div className="app">
       {/* Header */}
       <header className="header">
-        <h1>🏢 HVAC Digital Twin</h1>
+        <h1>{t('app.title')}</h1>
         <div className="header-info">
+          <button
+            onClick={toggleLang}
+            style={{
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border)',
+              borderRadius: '4px',
+              color: 'var(--text)',
+              cursor: 'pointer',
+              padding: '0.25rem 0.6rem',
+              fontSize: '0.75rem',
+              fontWeight: 500,
+            }}
+          >
+            {lang === 'zh' ? 'EN' : '中文'}
+          </button>
           <span className={`connection-status ${isConnected ? 'connected' : 'disconnected'}`}>
-            {isConnected ? '● Connected' : '○ Disconnected'}
+            {isConnected ? t('app.connected') : t('app.disconnected')}
           </span>
           <span className="sim-time">
-            Simulation: {new Date(twinState.metadata.simulationTime).toLocaleTimeString()}
+            {t('app.simulation')}: {new Date(twinState.metadata.simulationTime).toLocaleTimeString()}
           </span>
         </div>
       </header>
@@ -45,7 +62,7 @@ function App() {
       <div className="main-content">
         {/* Left Panel - Asset Tree */}
         <aside className="left-panel">
-          <h3>Building Assets</h3>
+          <h3>{t('assets.title')}</h3>
           <AssetTree
             assets={twinState.assets}
             relationships={twinState.relationships}
@@ -88,25 +105,25 @@ function App() {
               className={activePanel === 'controls' ? 'active' : ''}
               onClick={() => setActivePanel('controls')}
             >
-              Controls
+              {t('tab.controls')}
             </button>
             <button
               className={activePanel === 'kpis' ? 'active' : ''}
               onClick={() => setActivePanel('kpis')}
             >
-              KPIs
+              {t('tab.kpis')}
             </button>
             <button
               className={activePanel === 'alerts' ? 'active' : ''}
               onClick={() => setActivePanel('alerts')}
             >
-              Alerts ({twinState.alerts.filter(a => !a.resolved).length})
+              {t('tab.alerts')} ({twinState.alerts.filter(a => !a.resolved).length})
             </button>
             <button
               className={activePanel === 'copilot' ? 'active' : ''}
               onClick={() => setActivePanel('copilot')}
             >
-              🤖 Copilot
+              {t('tab.copilot')}
             </button>
           </div>
 

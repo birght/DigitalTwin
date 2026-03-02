@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useTwinStore } from '../hooks/useTwinStore';
+import { useI18n } from '../i18n';
 
 // Simple Markdown-like renderer for chat messages
 function renderMarkdown(text) {
@@ -117,6 +118,7 @@ function CopilotChat() {
   const [showSuggestions, setShowSuggestions] = useState(true);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const { t } = useI18n();
   
   const { 
     conversationHistory, 
@@ -136,7 +138,7 @@ function CopilotChat() {
   // Fetch context-aware suggestions
   const fetchSuggestions = useCallback(async () => {
     try {
-      const response = await fetch('/api/copilot/suggestions');
+      const response = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/api/copilot/suggestions`);
       if (response.ok) {
         const data = await response.json();
         setSuggestions(data);
@@ -202,11 +204,11 @@ function CopilotChat() {
   };
   
   const defaultPrompts = [
-    { label: 'Building Status', prompt: 'Give me a summary of building status', icon: '📊' },
-    { label: 'Energy Analysis', prompt: 'How is energy usage?', icon: '⚡' },
-    { label: 'Air Quality', prompt: 'Check air quality', icon: '🌬️' },
-    { label: 'Active Alerts', prompt: 'Are there any alerts?', icon: '🔔' },
-    { label: 'Optimize', prompt: 'What should I optimize?', icon: '🎯' },
+    { label: t('copilot.buildingStatus'), prompt: t('copilot.buildingStatusPrompt'), icon: '📊' },
+    { label: t('copilot.energyAnalysis'), prompt: t('copilot.energyAnalysisPrompt'), icon: '⚡' },
+    { label: t('copilot.airQuality'), prompt: t('copilot.airQualityPrompt'), icon: '🌬️' },
+    { label: t('copilot.activeAlerts'), prompt: t('copilot.activeAlertsPrompt'), icon: '🔔' },
+    { label: t('copilot.optimize'), prompt: t('copilot.optimizePrompt'), icon: '🎯' },
   ];
   
   const getPriorityColor = (priority) => {
@@ -223,7 +225,7 @@ function CopilotChat() {
       <div className="copilot-header">
         <div className="copilot-title">
           <CopilotIcon />
-          <span>HVAC Operations Copilot</span>
+          <span>{t('copilot.title')}</span>
         </div>
         {conversationHistory.length > 0 && (
           <button
@@ -246,13 +248,13 @@ function CopilotChat() {
           <div className="copilot-empty">
             <div className="copilot-intro">
               <SparkleIcon />
-              <p>Ask me about building performance, energy optimization, or operational issues. I can also execute actions like changing setpoints or running simulations.</p>
+              <p>{t('copilot.intro')}</p>
             </div>
             
             {/* Context-aware suggestions */}
             {suggestions.length > 0 && (
               <div className="copilot-suggestions">
-                <div className="suggestions-label">Suggested for you:</div>
+                <div className="suggestions-label">{t('copilot.suggestedForYou')}</div>
                 {suggestions.slice(0, 3).map((suggestion) => (
                   <button
                     key={suggestion.id}
@@ -268,7 +270,7 @@ function CopilotChat() {
             
             {/* Default quick prompts */}
             <div className="copilot-quick-prompts">
-              <div className="prompts-label">Quick actions:</div>
+              <div className="prompts-label">{t('copilot.quickActions')}</div>
               <div className="prompts-grid">
                 {defaultPrompts.map((item, idx) => (
                   <button
@@ -291,7 +293,7 @@ function CopilotChat() {
             <div className="message-header">
               {msg.role === 'user' ? <UserIcon /> : <CopilotIcon />}
               <span className="role-label">
-                {msg.role === 'user' ? 'You' : 'Copilot'}
+                {msg.role === 'user' ? t('copilot.you') : t('copilot.assistant')}
               </span>
             </div>
             <div className="message-content">
@@ -313,7 +315,7 @@ function CopilotChat() {
                 <span></span>
                 <span></span>
               </span>
-              Analyzing building data...
+              {t('copilot.analyzing')}
             </div>
           </div>
         )}
@@ -328,7 +330,7 @@ function CopilotChat() {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about performance, or type a command..."
+          placeholder={t('copilot.placeholder')}
           disabled={isLoading}
         />
         <button type="submit" disabled={isLoading || !input.trim()} title="Send message">
@@ -338,7 +340,7 @@ function CopilotChat() {
       
       {/* Command hints */}
       <div className="copilot-hints">
-        Try: "Set lobby temp to 72" · "Run simulation 30 min" · "Inject stuck damper fault"
+        {t('copilot.hints')}
       </div>
       
       <style>{`

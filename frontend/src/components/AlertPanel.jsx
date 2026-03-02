@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTwinStore } from '../hooks/useTwinStore';
+import { useI18n } from '../i18n';
 import { AlertIcon, CheckIcon } from './Icons';
 
 // Lightbulb icon for recommendations
@@ -12,6 +13,7 @@ const LightbulbIcon = ({ size = 14 }) => (
 );
 
 function AlertItem({ alert, assets, onAcknowledge }) {
+  const { t } = useI18n();
   const asset = assets.find(a => a.id === alert.assetId);
   const time = new Date(alert.timestamp).toLocaleTimeString();
   
@@ -50,12 +52,12 @@ function AlertItem({ alert, assets, onAcknowledge }) {
             gap: '4px',
           }}
         >
-          <CheckIcon size={12} /> Acknowledge
+          <CheckIcon size={12} /> {t('alert.acknowledge')}
         </button>
       )}
       {alert.acknowledged && (
         <div style={{ fontSize: '0.7rem', color: 'var(--success)', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <CheckIcon size={12} /> Acknowledged
+          <CheckIcon size={12} /> {t('alert.acknowledged')}
         </div>
       )}
     </div>
@@ -64,6 +66,7 @@ function AlertItem({ alert, assets, onAcknowledge }) {
 
 function AlertPanel({ alerts, assets }) {
   const { acknowledgeAlert } = useTwinStore();
+  const { t } = useI18n();
   
   const activeAlerts = alerts.filter(a => !a.resolved);
   const resolvedAlerts = alerts.filter(a => a.resolved).slice(0, 5);
@@ -77,11 +80,11 @@ function AlertPanel({ alerts, assets }) {
           color: 'var(--text-muted)',
           marginBottom: '0.5rem'
         }}>
-          Active Alerts ({activeAlerts.length})
+          {t('alert.active')} ({activeAlerts.length})
         </h4>
         {activeAlerts.length === 0 ? (
           <p style={{ color: 'var(--success)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <CheckIcon size={14} /> No active alerts
+            <CheckIcon size={14} /> {t('alert.noActive')}
           </p>
         ) : (
           <div className="alert-list">
@@ -105,7 +108,7 @@ function AlertPanel({ alerts, assets }) {
             color: 'var(--text-muted)',
             marginBottom: '0.5rem'
           }}>
-            Recently Resolved
+            {t('alert.recentResolved')}
           </h4>
           <div className="alert-list">
             {resolvedAlerts.map(alert => (

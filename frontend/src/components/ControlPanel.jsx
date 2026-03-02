@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTwinStore } from '../hooks/useTwinStore';
+import { useI18n } from '../i18n';
 
 function ControlSlider({ control, onUpdate }) {
   const handleChange = (e) => {
@@ -30,6 +31,7 @@ function ControlSlider({ control, onUpdate }) {
 
 function ControlPanel({ controls, selectedAsset, assets }) {
   const { updateControl, runSimulation, resetTwin, applyFault } = useTwinStore();
+  const { t } = useI18n();
   
   const handleUpdate = async (controlId, value) => {
     try {
@@ -41,7 +43,7 @@ function ControlPanel({ controls, selectedAsset, assets }) {
   
   // Filter controls for selected asset or show global controls
   let displayControls = controls;
-  let assetName = 'All Controls';
+  let assetName = t('control.allControls');
   
   if (selectedAsset) {
     displayControls = controls.filter(c => c.assetId === selectedAsset);
@@ -66,14 +68,14 @@ function ControlPanel({ controls, selectedAsset, assets }) {
         <h4>{assetName}</h4>
         {displayControls.length === 0 && (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-            Select an asset to view its controls
+            {t('control.selectAsset')}
           </p>
         )}
       </div>
       
       {setpointControls.length > 0 && (
         <div className="control-group">
-          <h4>Setpoints</h4>
+          <h4>{t('control.setpoints')}</h4>
           {setpointControls.map(control => (
             <ControlSlider
               key={control.id}
@@ -86,7 +88,7 @@ function ControlPanel({ controls, selectedAsset, assets }) {
       
       {overrideControls.length > 0 && (
         <div className="control-group">
-          <h4>Overrides</h4>
+          <h4>{t('control.overrides')}</h4>
           {overrideControls.map(control => (
             <ControlSlider
               key={control.id}
@@ -99,7 +101,7 @@ function ControlPanel({ controls, selectedAsset, assets }) {
       
       {otherControls.length > 0 && (
         <div className="control-group">
-          <h4>Other</h4>
+          <h4>{t('control.other')}</h4>
           {otherControls.map(control => (
             <ControlSlider
               key={control.id}
@@ -111,7 +113,7 @@ function ControlPanel({ controls, selectedAsset, assets }) {
       )}
       
       <div className="control-group" style={{ marginTop: '2rem' }}>
-        <h4>Simulation</h4>
+        <h4>{t('control.simulation')}</h4>
         <button
           onClick={() => runSimulation(60)}
           style={{
@@ -125,7 +127,7 @@ function ControlPanel({ controls, selectedAsset, assets }) {
             cursor: 'pointer',
           }}
         >
-          ⏩ Run Simulation Step
+          {t('control.runStep')}
         </button>
         <button
           onClick={resetTwin}
@@ -140,12 +142,12 @@ function ControlPanel({ controls, selectedAsset, assets }) {
             cursor: 'pointer',
           }}
         >
-          🔄 Reset to Baseline
+          {t('control.reset')}
         </button>
       </div>
       
       <div className="control-group">
-        <h4>Test Scenarios</h4>
+        <h4>{t('control.testScenarios')}</h4>
         <button
           onClick={() => applyFault('high_occupancy', { zoneId: 'zone-meeting-001', occupancy: 12 })}
           style={{
@@ -160,7 +162,7 @@ function ControlPanel({ controls, selectedAsset, assets }) {
             fontSize: '0.75rem',
           }}
         >
-          📈 High Occupancy (Meeting A)
+          {t('control.highOccupancy')}
         </button>
         <button
           onClick={() => applyFault('filter_loading', { filterId: 'filter-ahu-001', loading: 0.8 })}
@@ -176,7 +178,7 @@ function ControlPanel({ controls, selectedAsset, assets }) {
             fontSize: '0.75rem',
           }}
         >
-          🔲 Filter Loading (AHU-1)
+          {t('control.filterLoading')}
         </button>
       </div>
     </div>
