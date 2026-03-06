@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏢 HVAC 数字孪生 - 独立版</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg-dark: #1a1a2e;
+  --bg-panel: #16213e;
+  --bg-card: #1f3460;
+  --accent: #0f4c75;
+  --accent-light: #3282b8;
+  --text: #e8e8e8;
+  --text-muted: #a0a0a0;
+  --success: #4caf50;
+  --warning: #ff9800;
+  --error: #f44336;
+  --border: #2a3f5f;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg-dark); color: var(--text); overflow: hidden; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+
+/* Header */
+.header { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1.5rem; background: var(--bg-panel); border-bottom: 1px solid var(--border); }
+.header h1 { font-size: 1.25rem; font-weight: 600; }
+.header-info { display: flex; gap: 1.5rem; align-items: center; font-size: 0.875rem; }
+.connection-status { padding: 0.25rem 0.75rem; border-radius: 12px; background: var(--bg-card); color: var(--success); }
+.sim-time { color: var(--text-muted); }
+
+/* Main Content */
+.main-content { display: flex; flex: 1; overflow: hidden; }
+
+/* Left Panel */
+.left-panel { width: 280px; background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.left-panel h3 { padding: 1rem; font-size: 0.875rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border); margin: 0; }
+.asset-tree { padding: 0.5rem; overflow-y: auto; flex: 1; }
+.asset-node { margin-left: 1rem; }
+.asset-item { display: flex; align-items: center; padding: 0.5rem; margin: 0.125rem 0; border-radius: 4px; cursor: pointer; transition: background 0.2s; font-size: 0.8rem; }
+.asset-item:hover { background: var(--bg-card); }
+.asset-item.selected { background: var(--accent); }
+.asset-item .icon { margin-right: 0.5rem; font-size: 1rem; }
+.asset-item .name { flex: 1; }
+.asset-item .badge { font-size: 0.65rem; padding: 0.1rem 0.35rem; border-radius: 3px; margin-left: 0.25rem; background: var(--bg-card); color: var(--text-muted); }
+.asset-item .badge.warn { background: rgba(255,152,0,0.2); color: var(--warning); }
+.asset-item .badge.alarm { background: rgba(244,67,54,0.2); color: var(--error); }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; margin-left: 0.5rem; flex-shrink: 0; }
+.status-dot.normal { background: var(--success); }
+.status-dot.warning { background: var(--warning); }
+.status-dot.alarm { background: var(--error); }
+.expand-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.7rem; margin-right: 0.25rem; width: 16px; }
+
+/* 3D Viewer */
+.viewer { flex: 1; background: linear-gradient(180deg, #0a0a1a 0%, #1a1a2e 100%); position: relative; }
+#canvas3d { width: 100%; height: 100%; display: block; }
+.viewer-overlay { position: absolute; bottom: 10px; left: 10px; font-size: 0.7rem; color: var(--text-muted); background: rgba(0,0,0,0.5); padding: 4px 8px; border-radius: 4px; pointer-events: none; }
+
+/* Right Panel */
+.right-panel { width: 360px; background: var(--bg-panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.panel-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.panel-tabs button { flex: 1; padding: 0.75rem 0.5rem; background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.8rem; transition: all 0.2s; }
+.panel-tabs button:hover { background: var(--bg-card); color: var(--text); }
+.panel-tabs button.active { background: var(--accent); color: white; }
+.panel-content { flex: 1; overflow-y: auto; padding: 1rem; }
+
+/* KPI Cards */
+.kpi-grid { display: grid; gap: 0.75rem; }
+.kpi-card { background: var(--bg-card); padding: 1rem; border-radius: 8px; border-left: 3px solid var(--accent); }
+.kpi-card.energy { border-left-color: #ff9800; }
+.kpi-card.comfort { border-left-color: #4caf50; }
+.kpi-card.iaq { border-left-color: #2196f3; }
+.kpi-card.operational { border-left-color: #9c27b0; }
+.kpi-card.cost { border-left-color: #f44336; }
+.kpi-card .kpi-name { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+.kpi-card .kpi-value { font-size: 1.5rem; font-weight: 600; }
+.kpi-card .kpi-unit { font-size: 0.875rem; color: var(--text-muted); margin-left: 0.25rem; }
+.kpi-card .kpi-meta { display: flex; gap: 1rem; margin-top: 0.5rem; font-size: 0.7rem; color: var(--text-muted); }
+
+/* Alert Panel */
+.alert-section h4 { font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.5rem; margin-top: 1rem; }
+.alert-section h4:first-child { margin-top: 0; }
+.alert-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.alert-item { background: var(--bg-card); padding: 0.75rem; border-radius: 6px; border-left: 3px solid var(--warning); }
+.alert-item.critical { border-left-color: var(--error); }
+.alert-item .alert-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+.alert-item .severity { font-size: 0.7rem; text-transform: uppercase; padding: 0.125rem 0.5rem; border-radius: 4px; background: var(--warning); color: black; }
+.alert-item.critical .severity { background: var(--error); color: white; }
+.alert-item .time { font-size: 0.7rem; color: var(--text-muted); }
+.alert-item .message { font-size: 0.85rem; margin-bottom: 0.5rem; }
+.alert-item .action { font-size: 0.75rem; color: var(--accent-light); }
+.alert-item .ack-btn { background: var(--accent); border: none; color: white; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.7rem; margin-top: 0.5rem; }
+.alert-item .ack-btn:hover { background: var(--accent-light); }
+
+/* Control Panel */
+.control-group { margin-bottom: 1.5rem; }
+.control-group h4 { font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.75rem; }
+.control-item { background: var(--bg-card); padding: 0.75rem; border-radius: 6px; margin-bottom: 0.5rem; }
+.control-item label { display: block; font-size: 0.8rem; margin-bottom: 0.5rem; }
+.control-item input[type="range"] { width: 100%; margin-bottom: 0.25rem; accent-color: var(--accent-light); }
+.control-item .value-display { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); }
+.sim-buttons { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+.sim-buttons button { padding: 0.5rem 1rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 500; }
+.sim-btn-primary { background: var(--accent-light); color: white; }
+.sim-btn-primary:hover { background: var(--accent); }
+.sim-btn-secondary { background: var(--bg-card); color: var(--text); border: 1px solid var(--border) !important; }
+.sim-btn-secondary:hover { background: var(--border); }
+
+/* Selected zone info popup */
+.zone-info-popup { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(22,33,62,0.95); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; min-width: 250px; pointer-events: none; z-index: 10; }
+.zone-info-popup h3 { font-size: 0.9rem; margin-bottom: 0.5rem; }
+.zone-info-popup .info-row { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 0.2rem 0; }
+.zone-info-popup .info-label { color: var(--text-muted); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-dark); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* Tooltip */
+.tooltip-3d { position: absolute; background: rgba(22,33,62,0.95); border: 1px solid var(--accent); padding: 6px 10px; border-radius: 6px; font-size: 0.75rem; pointer-events: none; z-index: 100; white-space: nowrap; display: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="header">
+    <h1>🏢 HVAC 数字孪生</h1>
+    <div class="header-info">
+      <span class="connection-status">● 离线模式</span>
+      <span class="sim-time" id="simTime">仿真时间: --</span>
+    </div>
+  </header>
+
+  <div class="main-content">
+    <aside class="left-panel">
+      <h3>📋 资产列表</h3>
+      <div class="asset-tree" id="assetTree"></div>
+    </aside>
+
+    <main class="viewer">
+      <canvas id="canvas3d"></canvas>
+      <div class="viewer-overlay">鼠标左键旋转 | 滚轮缩放 | 右键平移 | 点击区域查看详情</div>
+      <div class="zone-info-popup" id="zoneInfoPopup" style="display:none;"></div>
+      <div class="tooltip-3d" id="tooltip3d"></div>
+    </main>
+
+    <aside class="right-panel">
+      <div class="panel-tabs">
+        <button class="active" onclick="switchTab('controls')">控制面板</button>
+        <button onclick="switchTab('kpis')">KPI指标</button>
+        <button onclick="switchTab('alerts')" id="alertTabBtn">告警 (0)</button>
+      </div>
+      <div class="panel-content" id="panelContent"></div>
+    </aside>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.158.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.158.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+// ============================================================================
+// TWIN DATA (embedded from twin.state.json)
+// ============================================================================
+const TWIN_DATA = {
+  metadata: {
+    simulationTime: "2026-03-02T04:58:09.653Z",
+    name: "Smart Office Building - HVAC Digital Twin"
+  },
+  assets: [
+    { id: "building-001", type: "building", name: "智能办公楼", status: "normal", properties: { floors: 3, grossArea: 45000 } },
+    { id: "floor-001", type: "floor", name: "1层 - 大厅 & 机房", parentId: "building-001", properties: { level: 1, area: 15000, height: 12 }, status: "normal" },
+    { id: "floor-002", type: "floor", name: "2层 - 开放办公", parentId: "building-001", properties: { level: 2, area: 15000, height: 10 }, status: "normal" },
+    { id: "floor-003", type: "floor", name: "3层 - 行政办公", parentId: "building-001", properties: { level: 3, area: 15000, height: 10 }, status: "normal" },
+    { id: "zone-lobby-001", type: "zone", name: "主大厅", parentId: "floor-001", properties: { area: 3000, zoneType: "lobby", currentOccupancy: 12, occupancyCapacity: 50, height: 10 }, pose: { position: { x: 0, y: 0, z: 0 } }, status: "normal" },
+    { id: "zone-mech-001", type: "zone", name: "机械室", parentId: "floor-001", properties: { area: 2000, zoneType: "mechanical", currentOccupancy: 0, height: 10 }, pose: { position: { x: 30, y: 0, z: 0 } }, status: "normal" },
+    { id: "zone-office-001", type: "zone", name: "开放办公 - 2层", parentId: "floor-002", properties: { area: 10000, zoneType: "openOffice", currentOccupancy: 65, occupancyCapacity: 120, height: 10 }, pose: { position: { x: 0, y: 12, z: 0 } }, status: "normal" },
+    { id: "zone-meeting-001", type: "zone", name: "会议室 A", parentId: "floor-002", properties: { area: 400, zoneType: "meetingRoom", currentOccupancy: 12, occupancyCapacity: 12, height: 10 }, pose: { position: { x: 40, y: 12, z: 0 } }, status: "alarm" },
+    { id: "zone-meeting-002", type: "zone", name: "会议室 B", parentId: "floor-002", properties: { area: 400, zoneType: "meetingRoom", currentOccupancy: 8, occupancyCapacity: 12, height: 10 }, pose: { position: { x: 40, y: 12, z: 15 } }, status: "warning" },
+    { id: "zone-office-002", type: "zone", name: "开放办公 - 3层", parentId: "floor-003", properties: { area: 8000, zoneType: "openOffice", currentOccupancy: 42, occupancyCapacity: 80, height: 10 }, pose: { position: { x: 0, y: 22, z: 0 } }, status: "normal" },
+    { id: "zone-exec-001", type: "zone", name: "行政套间", parentId: "floor-003", properties: { area: 2000, zoneType: "executive", currentOccupancy: 5, occupancyCapacity: 15, height: 10 }, pose: { position: { x: 35, y: 22, z: 0 } }, status: "normal" },
+    { id: "ahu-001", type: "ahu", name: "AHU-1 (1-2层)", parentId: "zone-mech-001", properties: { designCfm: 25000, fanMotorHp: 30 }, pose: { position: { x: 32, y: 2, z: 5 } }, status: "normal" },
+    { id: "ahu-002", type: "ahu", name: "AHU-2 (3层)", parentId: "zone-mech-001", properties: { designCfm: 15000, fanMotorHp: 20 }, pose: { position: { x: 32, y: 2, z: 15 } }, status: "normal" },
+    { id: "chiller-001", type: "chiller", name: "冷水机组-1 (200吨)", parentId: "zone-mech-001", properties: { capacityTons: 200, designCop: 5.5 }, pose: { position: { x: 35, y: 0, z: 10 } }, status: "normal" },
+    { id: "boiler-001", type: "boiler", name: "锅炉-1 (2M BTU)", parentId: "zone-mech-001", properties: { capacityBtu: 2000000 }, pose: { position: { x: 38, y: 0, z: 10 } }, status: "normal" },
+    { id: "vav-001-01", type: "vav", name: "VAV-1-01 (大厅)", parentId: "zone-lobby-001", status: "normal" },
+    { id: "vav-002-01", type: "vav", name: "VAV-2-01 (办公2层)", parentId: "zone-office-001", status: "normal" },
+    { id: "vav-002-02", type: "vav", name: "VAV-2-02 (会议A)", parentId: "zone-meeting-001", status: "normal" },
+    { id: "vav-002-03", type: "vav", name: "VAV-2-03 (会议B)", parentId: "zone-meeting-002", status: "normal" },
+    { id: "vav-003-01", type: "vav", name: "VAV-3-01 (办公3层)", parentId: "zone-office-002", status: "normal" },
+    { id: "vav-003-02", type: "vav", name: "VAV-3-02 (行政)", parentId: "zone-exec-001", status: "normal" },
+    { id: "pump-chw-001", type: "pump", name: "冷冻水泵-1", parentId: "zone-mech-001", status: "normal" },
+    { id: "pump-hw-001", type: "pump", name: "热水泵-1", parentId: "zone-mech-001", status: "normal" },
+    { id: "filter-ahu-001", type: "filter", name: "AHU-1 过滤器", parentId: "ahu-001", status: "warning", properties: { loading: 0.8 } },
+    { id: "filter-ahu-002", type: "filter", name: "AHU-2 过滤器", parentId: "ahu-002", status: "normal", properties: { loading: 0.25 } }
+  ],
+  telemetry: [
+    { id: "t1", assetId: "zone-lobby-001", pointType: "temperature", value: 72.5, unit: "°F" },
+    { id: "t2", assetId: "zone-lobby-001", pointType: "co2", value: 484, unit: "ppm" },
+    { id: "t3", assetId: "zone-lobby-001", pointType: "humidity", value: 45, unit: "%RH" },
+    { id: "t4", assetId: "zone-office-001", pointType: "temperature", value: 73.2, unit: "°F" },
+    { id: "t5", assetId: "zone-office-001", pointType: "co2", value: 564, unit: "ppm" },
+    { id: "t6", assetId: "zone-office-001", pointType: "humidity", value: 42, unit: "%RH" },
+    { id: "t7", assetId: "zone-meeting-001", pointType: "temperature", value: 71.5, unit: "°F" },
+    { id: "t8", assetId: "zone-meeting-001", pointType: "co2", value: 1200, unit: "ppm" },
+    { id: "t9", assetId: "zone-meeting-001", pointType: "humidity", value: 44, unit: "%RH" },
+    { id: "t10", assetId: "zone-meeting-002", pointType: "temperature", value: 74.0, unit: "°F" },
+    { id: "t11", assetId: "zone-meeting-002", pointType: "co2", value: 904, unit: "ppm" },
+    { id: "t12", assetId: "zone-meeting-002", pointType: "humidity", value: 48, unit: "%RH" },
+    { id: "t13", assetId: "zone-office-002", pointType: "temperature", value: 72.8, unit: "°F" },
+    { id: "t14", assetId: "zone-office-002", pointType: "co2", value: 532, unit: "ppm" },
+    { id: "t15", assetId: "zone-office-002", pointType: "humidity", value: 43, unit: "%RH" },
+    { id: "t16", assetId: "zone-exec-001", pointType: "temperature", value: 71.5, unit: "°F" },
+    { id: "t17", assetId: "zone-exec-001", pointType: "co2", value: 463, unit: "ppm" },
+    { id: "t18", assetId: "zone-exec-001", pointType: "humidity", value: 44, unit: "%RH" },
+    { id: "t19", assetId: "ahu-001", pointType: "power", value: 1.8, unit: "kW" },
+    { id: "t20", assetId: "ahu-001", pointType: "fanSpeed", value: 40, unit: "%" },
+    { id: "t21", assetId: "ahu-001", pointType: "supplyAirFlow", value: 8015, unit: "CFM" },
+    { id: "t22", assetId: "ahu-002", pointType: "power", value: 1.2, unit: "kW" },
+    { id: "t23", assetId: "ahu-002", pointType: "fanSpeed", value: 37, unit: "%" },
+    { id: "t24", assetId: "ahu-002", pointType: "supplyAirFlow", value: 5180, unit: "CFM" },
+    { id: "t25", assetId: "chiller-001", pointType: "chillerLoad", value: 0.45, unit: "%" },
+    { id: "t26", assetId: "chiller-001", pointType: "power", value: 45, unit: "kW" },
+  ],
+  controls: [
+    { id: "ctrl-1", name: "冷却设定温度", type: "coolingSetpoint", assetId: "zone-office-001", value: 73, min: 65, max: 80, step: 0.5, unit: "°F" },
+    { id: "ctrl-2", name: "供风温度设定", type: "supplyAirTempSetpoint", assetId: "ahu-001", value: 55, min: 50, max: 65, step: 0.5, unit: "°F" },
+    { id: "ctrl-3", name: "风阀开度覆盖", type: "damperPositionOverride", assetId: "vav-002-02", value: -1, min: 0, max: 100, step: 5, unit: "%" },
+    { id: "ctrl-4", name: "冷却设定温度", type: "coolingSetpoint", assetId: "zone-exec-001", value: 72, min: 65, max: 80, step: 0.5, unit: "°F" },
+    { id: "ctrl-5", name: "供风温度设定", type: "supplyAirTempSetpoint", assetId: "ahu-002", value: 55, min: 50, max: 65, step: 0.5, unit: "°F" },
+  ],
+  kpis: [
+    { id: "kpi-1", name: "总功率", value: 181, unit: "kW", category: "energy", target: 200, trend: "down" },
+    { id: "kpi-2", name: "日能耗", value: 4348, unit: "kWh", category: "energy", target: 5000, trend: "stable" },
+    { id: "kpi-3", name: "平均温度", value: 72.6, unit: "°F", category: "comfort", target: 72, trend: "stable" },
+    { id: "kpi-4", name: "温度达标率", value: 85.7, unit: "%", category: "comfort", target: 95, trend: "down" },
+    { id: "kpi-5", name: "平均CO2", value: 691, unit: "ppm", category: "iaq", target: 800, trend: "up" },
+    { id: "kpi-6", name: "IAQ达标率", value: 71.4, unit: "%", category: "iaq", target: 90, trend: "down" },
+    { id: "kpi-7", name: "设备运行数", value: 18, unit: "", category: "operational", target: 25 },
+    { id: "kpi-8", name: "冷水机COP", value: 4.8, unit: "", category: "operational", target: 5.5, trend: "down" },
+    { id: "kpi-9", name: "日能源成本", value: 521.86, unit: "$", category: "cost", target: 600, trend: "down" },
+  ],
+  alerts: [
+    { id: "alert-1", assetId: "zone-meeting-001", severity: "critical", message: "会议室A CO2浓度超标 (>1000 ppm)", action: "增加新风量或减少人员密度", timestamp: "2026-03-02T04:56:16Z", resolved: false },
+    { id: "alert-2", assetId: "zone-meeting-002", severity: "warning", message: "会议室B CO2浓度偏高 (800-1000 ppm)", action: "监控CO2趋势，考虑增加通风", timestamp: "2026-03-02T04:56:17Z", resolved: false },
+    { id: "alert-3", assetId: "filter-ahu-001", severity: "warning", message: "AHU-1 过滤器压差过高 (负载80%)", action: "计划更换过滤器", timestamp: "2026-03-02T04:55:00Z", resolved: false },
+  ]
+};
+
+// ============================================================================
+// STATE
+// ============================================================================
+let selectedAsset = null;
+let activeTab = 'controls';
+
+// ============================================================================
+// ASSET TREE
+// ============================================================================
+function buildAssetTree() {
+  const container = document.getElementById('assetTree');
+  const assets = TWIN_DATA.assets;
+  const ICONS = {
+    building: '🏢', floor: '🏗️', zone: '🏠', ahu: '🌀', vav: '🔲',
+    chiller: '❄️', boiler: '🔥', pump: '⚙️', filter: '🔧'
+  };
+
+  function getChildren(parentId) {
+    return assets.filter(a => a.parentId === parentId);
+  }
+
+  function getTelemetry(assetId, type) {
+    const t = TWIN_DATA.telemetry.find(t => t.assetId === assetId && t.pointType === type);
+    return t ? t.value : null;
+  }
+
+  function renderNode(asset, depth = 0) {
+    const children = getChildren(asset.id);
+    const hasChildren = children.length > 0;
+    const div = document.createElement('div');
+    if (depth > 0) div.className = 'asset-node';
+
+    const item = document.createElement('div');
+    item.className = 'asset-item' + (selectedAsset === asset.id ? ' selected' : '');
+    item.dataset.assetId = asset.id;
+
+    let html = '';
+    if (hasChildren) {
+      html += `<button class="expand-btn" data-expanded="true">▾</button>`;
+    } else {
+      html += `<span style="width:16px;display:inline-block"></span>`;
+    }
+    html += `<span class="icon">${ICONS[asset.type] || '📦'}</span>`;
+    html += `<span class="name">${asset.name}</span>`;
+
+    const temp = getTelemetry(asset.id, 'temperature');
+    const co2 = getTelemetry(asset.id, 'co2');
+    if (temp !== null) html += `<span class="badge">${temp.toFixed(1)}°F</span>`;
+    if (co2 !== null) {
+      const cls = co2 > 1000 ? 'alarm' : co2 > 800 ? 'warn' : '';
+      html += `<span class="badge ${cls}">${co2}ppm</span>`;
+    }
+    html += `<span class="status-dot ${asset.status}"></span>`;
+    item.innerHTML = html;
+
+    item.addEventListener('click', (e) => {
+      if (e.target.classList.contains('expand-btn')) return;
+      selectAsset(asset.id);
+    });
+
+    div.appendChild(item);
+
+    if (hasChildren) {
+      const childContainer = document.createElement('div');
+      childContainer.className = 'children-container';
+      children.forEach(child => {
+        childContainer.appendChild(renderNode(child, depth + 1));
+      });
+      div.appendChild(childContainer);
+
+      const expandBtn = item.querySelector('.expand-btn');
+      if (expandBtn) {
+        expandBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const expanded = expandBtn.dataset.expanded === 'true';
+          expandBtn.dataset.expanded = expanded ? 'false' : 'true';
+          expandBtn.textContent = expanded ? '▸' : '▾';
+          childContainer.style.display = expanded ? 'none' : 'block';
+        });
+      }
+    }
+
+    return div;
+  }
+
+  container.innerHTML = '';
+  const roots = assets.filter(a => !a.parentId);
+  roots.forEach(root => {
+    container.appendChild(renderNode(root));
+  });
+}
+
+function selectAsset(assetId) {
+  selectedAsset = selectedAsset === assetId ? null : assetId;
+  buildAssetTree();
+  updateZoneInfoPopup();
+  updateZoneHighlights();
+}
+
+// ============================================================================
+// RIGHT PANEL
+// ============================================================================
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.panel-tabs button').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.panel-tabs button').forEach(btn => {
+    if (btn.textContent.includes(tab === 'controls' ? '控制' : tab === 'kpis' ? 'KPI' : '告警')) {
+      btn.classList.add('active');
+    }
+  });
+  renderPanel();
+}
+window.switchTab = switchTab;
+
+function renderPanel() {
+  const el = document.getElementById('panelContent');
+  if (activeTab === 'kpis') renderKPIs(el);
+  else if (activeTab === 'alerts') renderAlerts(el);
+  else renderControls(el);
+}
+
+function renderKPIs(el) {
+  const catIcons = { energy: '⚡', comfort: '🌡️', iaq: '💨', operational: '⚙️', cost: '💵' };
+  const catNames = { energy: '能源', comfort: '舒适度', iaq: '室内空气质量', operational: '运行', cost: '成本' };
+  let html = '<div class="kpi-grid">';
+  TWIN_DATA.kpis.forEach(kpi => {
+    const trendIcon = kpi.trend === 'up' ? '📈' : kpi.trend === 'down' ? '📉' : '➡️';
+    html += `<div class="kpi-card ${kpi.category}">
+      <div class="kpi-name">${catIcons[kpi.category] || ''} ${catNames[kpi.category] || kpi.category} - ${kpi.name}</div>
+      <div class="kpi-value">${typeof kpi.value === 'number' && kpi.value % 1 !== 0 ? kpi.value.toFixed(1) : kpi.value}<span class="kpi-unit">${kpi.unit}</span></div>
+      <div class="kpi-meta">
+        <span>目标: ${kpi.target}${kpi.unit}</span>
+        ${kpi.trend ? `<span>趋势: ${trendIcon}</span>` : ''}
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function renderAlerts(el) {
+  const active = TWIN_DATA.alerts.filter(a => !a.resolved);
+  const resolved = TWIN_DATA.alerts.filter(a => a.resolved);
+  let html = '<div class="alert-section">';
+  html += `<h4>🔔 活跃告警 (${active.length})</h4>`;
+  if (active.length === 0) html += '<p style="color:var(--text-muted);font-size:0.85rem;">无活跃告警</p>';
+  html += '<div class="alert-list">';
+  active.forEach(alert => {
+    const asset = TWIN_DATA.assets.find(a => a.id === alert.assetId);
+    html += `<div class="alert-item ${alert.severity}">
+      <div class="alert-header">
+        <span class="severity">${alert.severity === 'critical' ? '严重' : '警告'}</span>
+        <span class="time">${new Date(alert.timestamp).toLocaleTimeString('zh-CN')}</span>
+      </div>
+      <div class="message">${alert.message}</div>
+      <div class="action">💡 建议: ${alert.action}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.5rem;">
+        <span style="font-size:0.7rem;color:var(--text-muted)">设备: ${asset ? asset.name : alert.assetId}</span>
+        <button class="ack-btn" onclick="acknowledgeAlert('${alert.id}')">✓ 确认</button>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+
+  if (resolved.length > 0) {
+    html += `<h4>✅ 已解决 (${resolved.length})</h4><div class="alert-list">`;
+    resolved.forEach(alert => {
+      html += `<div class="alert-item" style="opacity:0.6;border-left-color:var(--success);">
+        <div class="message" style="font-size:0.8rem;">${alert.message}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+window.acknowledgeAlert = function(alertId) {
+  const alert = TWIN_DATA.alerts.find(a => a.id === alertId);
+  if (alert) {
+    alert.resolved = true;
+    renderPanel();
+    updateAlertCount();
+  }
+};
+
+function renderControls(el) {
+  let html = '<div class="control-group"><h4>🎛️ 设定值调节</h4>';
+  TWIN_DATA.controls.forEach(ctrl => {
+    const asset = TWIN_DATA.assets.find(a => a.id === ctrl.assetId);
+    html += `<div class="control-item">
+      <label>${ctrl.name} <span style="color:var(--text-muted);font-size:0.7rem;">(${asset ? asset.name : ctrl.assetId})</span></label>
+      <input type="range" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.value < 0 ? ctrl.min : ctrl.value}"
+        oninput="updateControl('${ctrl.id}', this.value)" />
+      <div class="value-display">
+        <span>${ctrl.min}${ctrl.unit}</span>
+        <span id="ctrl-val-${ctrl.id}" style="color:var(--accent-light);font-weight:600;">${ctrl.value < 0 ? '自动' : ctrl.value + ctrl.unit}</span>
+        <span>${ctrl.max}${ctrl.unit}</span>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+
+  html += `<div class="sim-buttons">
+    <button class="sim-btn-primary" onclick="runSimStep()">▶ 运行仿真步</button>
+    <button class="sim-btn-secondary" onclick="resetSim()">↺ 重置</button>
+  </div>`;
+  el.innerHTML = html;
+}
+
+window.updateControl = function(ctrlId, val) {
+  const ctrl = TWIN_DATA.controls.find(c => c.id === ctrlId);
+  if (ctrl) {
+    ctrl.value = parseFloat(val);
+    const el = document.getElementById(`ctrl-val-${ctrlId}`);
+    if (el) el.textContent = val + ctrl.unit;
+  }
+};
+
+window.runSimStep = function() {
+  // Simple simulation: slightly randomize temperatures
+  TWIN_DATA.telemetry.forEach(t => {
+    if (t.pointType === 'temperature') {
+      t.value += (Math.random() - 0.5) * 0.4;
+      t.value = Math.round(t.value * 10) / 10;
+    }
+    if (t.pointType === 'co2') {
+      t.value += Math.round((Math.random() - 0.45) * 20);
+      t.value = Math.max(400, t.value);
+    }
+  });
+  // Update KPIs
+  const temps = TWIN_DATA.telemetry.filter(t => t.pointType === 'temperature');
+  const avgTemp = temps.reduce((s, t) => s + t.value, 0) / temps.length;
+  const kpiTemp = TWIN_DATA.kpis.find(k => k.id === 'kpi-3');
+  if (kpiTemp) kpiTemp.value = Math.round(avgTemp * 10) / 10;
+
+  TWIN_DATA.metadata.simulationTime = new Date().toISOString();
+  document.getElementById('simTime').textContent = '仿真时间: ' + new Date().toLocaleTimeString('zh-CN');
+
+  buildAssetTree();
+  renderPanel();
+  updateZoneColors();
+  updateLabels();
+  updateZoneInfoPopup();
+};
+
+window.resetSim = function() {
+  // Reset to original values
+  const origTemps = { 'zone-lobby-001': 72.5, 'zone-office-001': 73.2, 'zone-meeting-001': 71.5, 'zone-meeting-002': 74.0, 'zone-office-002': 72.8, 'zone-exec-001': 71.5 };
+  const origCo2 = { 'zone-lobby-001': 484, 'zone-office-001': 564, 'zone-meeting-001': 1200, 'zone-meeting-002': 904, 'zone-office-002': 532, 'zone-exec-001': 463 };
+  TWIN_DATA.telemetry.forEach(t => {
+    if (t.pointType === 'temperature' && origTemps[t.assetId] !== undefined) t.value = origTemps[t.assetId];
+    if (t.pointType === 'co2' && origCo2[t.assetId] !== undefined) t.value = origCo2[t.assetId];
+  });
+  TWIN_DATA.alerts.forEach(a => a.resolved = false);
+  buildAssetTree();
+  renderPanel();
+  updateAlertCount();
+  updateZoneColors();
+  updateLabels();
+};
+
+function updateAlertCount() {
+  const count = TWIN_DATA.alerts.filter(a => !a.resolved).length;
+  document.getElementById('alertTabBtn').textContent = `告警 (${count})`;
+}
+
+// ============================================================================
+// ZONE INFO POPUP
+// ============================================================================
+function updateZoneInfoPopup() {
+  const popup = document.getElementById('zoneInfoPopup');
+  if (!selectedAsset) { popup.style.display = 'none'; return; }
+  const asset = TWIN_DATA.assets.find(a => a.id === selectedAsset);
+  if (!asset) { popup.style.display = 'none'; return; }
+
+  const temp = TWIN_DATA.telemetry.find(t => t.assetId === asset.id && t.pointType === 'temperature');
+  const co2 = TWIN_DATA.telemetry.find(t => t.assetId === asset.id && t.pointType === 'co2');
+  const humidity = TWIN_DATA.telemetry.find(t => t.assetId === asset.id && t.pointType === 'humidity');
+
+  let html = `<h3>${asset.name}</h3>`;
+  html += `<div class="info-row"><span class="info-label">类型</span><span>${asset.type}</span></div>`;
+  html += `<div class="info-row"><span class="info-label">状态</span><span style="color:${asset.status === 'alarm' ? 'var(--error)' : asset.status === 'warning' ? 'var(--warning)' : 'var(--success)'}">${asset.status === 'alarm' ? '告警' : asset.status === 'warning' ? '警告' : '正常'}</span></div>`;
+  if (temp) html += `<div class="info-row"><span class="info-label">温度</span><span>${temp.value.toFixed(1)} ${temp.unit}</span></div>`;
+  if (co2) html += `<div class="info-row"><span class="info-label">CO2</span><span style="color:${co2.value > 1000 ? 'var(--error)' : co2.value > 800 ? 'var(--warning)' : 'var(--success)'}">${co2.value} ${co2.unit}</span></div>`;
+  if (humidity) html += `<div class="info-row"><span class="info-label">湿度</span><span>${humidity.value} ${humidity.unit}</span></div>`;
+  if (asset.properties?.currentOccupancy !== undefined) {
+    html += `<div class="info-row"><span class="info-label">人员</span><span>${asset.properties.currentOccupancy}/${asset.properties.occupancyCapacity || '-'}</span></div>`;
+  }
+  if (asset.properties?.area) {
+    html += `<div class="info-row"><span class="info-label">面积</span><span>${asset.properties.area} sqft</span></div>`;
+  }
+
+  popup.innerHTML = html;
+  popup.style.display = 'block';
+}
+
+// ============================================================================
+// THREE.JS 3D SCENE
+// ============================================================================
+const canvas = document.getElementById('canvas3d');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a1a);
+scene.fog = new THREE.Fog(0x0a0a1a, 150, 350);
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
+camera.position.set(80, 60, -70);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(20, 5, -10);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.minDistance = 30;
+controls.maxDistance = 300;
+controls.update();
+
+// Lights
+const ambient = new THREE.AmbientLight(0xffffff, 0.4);
+scene.add(ambient);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(50, 50, 25);
+dirLight.castShadow = true;
+dirLight.shadow.camera.left = -80;
+dirLight.shadow.camera.right = 80;
+dirLight.shadow.camera.top = 80;
+dirLight.shadow.camera.bottom = -80;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+scene.add(dirLight);
+
+const hemiLight = new THREE.HemisphereLight(0x87ceeb, 0x362d1b, 0.3);
+scene.add(hemiLight);
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+function seededRandom(seed) {
+  const x = Math.sin(seed) * 10000;
+  return x - Math.floor(x);
+}
+
+const TREE_COLORS = [0x228B22, 0x2E8B57, 0x3CB371, 0x006400, 0x32CD32];
+const CAR_COLORS = [0x2c3e50, 0xe74c3c, 0x3498db, 0x27ae60, 0xf39c12, 0x9b59b6, 0x1abc9c, 0xe67e22, 0x95a5a6, 0x34495e];
+
+// ============================================================================
+// LANDSCAPE
+// ============================================================================
+function createLandscape() {
+  const group = new THREE.Group();
+
+  // Main grass field
+  const grassGeo = new THREE.PlaneGeometry(160, 140);
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x4a8c3f, roughness: 0.95 });
+  const grass = new THREE.Mesh(grassGeo, grassMat);
+  grass.rotation.x = -Math.PI / 2;
+  grass.position.set(20, 0.01, -30);
+  grass.receiveShadow = true;
+  group.add(grass);
+
+  // Grass variation patches
+  [[[-15, 0.015, -50], [30, 25]], [[60, 0.015, -45], [25, 30]]].forEach(([pos, size]) => {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(size[0], size[1]), new THREE.MeshStandardMaterial({ color: 0x3d7a34, roughness: 0.95 }));
+    g.rotation.x = -Math.PI / 2; g.position.set(...pos); g.receiveShadow = true; group.add(g);
+  });
+
+  // Main road
+  const roadGeo = new THREE.BoxGeometry(120, 0.08, 12);
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x2d2d2d, roughness: 0.85 });
+  const road = new THREE.Mesh(roadGeo, roadMat);
+  road.position.set(20, 0.04, -75);
+  group.add(road);
+
+  // Road curbs
+  [[-69], [-81]].forEach(([z]) => {
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(120, 0.15, 0.4), new THREE.MeshStandardMaterial({ color: 0x888888 }));
+    curb.position.set(20, 0.08, z); group.add(curb);
+  });
+
+  // Road center line markings
+  for (let i = 0; i < 30; i++) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(2, 0.02, 0.15), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    dash.position.set(-40 + i * 4, 0.05, -75); group.add(dash);
+  }
+
+  // Entrance driveway
+  const drive = new THREE.Mesh(new THREE.BoxGeometry(14, 0.07, 48), new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.85 }));
+  drive.position.set(20, 0.035, -45); group.add(drive);
+  // Driveway curbs
+  [[13], [27]].forEach(([x]) => {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 48), new THREE.MeshStandardMaterial({ color: 0x777777 }));
+    c.position.set(x, 0.06, -45); group.add(c);
+  });
+
+  // Parking lots
+  [[-8, 38, 22], [48, 32, 22]].forEach(([cx, w, d]) => {
+    const lot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.9 }));
+    lot.position.set(cx, 0.03, -48); group.add(lot);
+    // Borders
+    [[-37], [-59]].forEach(([z]) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.12, 0.3), new THREE.MeshStandardMaterial({ color: 0x666666 }));
+      b.position.set(cx, 0.06, z); group.add(b);
+    });
+  });
+
+  // Cars in parking lots
+  createCarPark(group, [-24, 0.08, -52], 2, 8, 1001);
+  createCarPark(group, [35, 0.08, -52], 2, 6, 2002);
+
+  // Front plaza
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(50, 0.08, 10), new THREE.MeshStandardMaterial({ color: 0x9e9e9e, roughness: 0.6 }));
+  plaza.position.set(20, 0.04, -18); group.add(plaza);
+  // Plaza borders
+  [[-14], [-22]].forEach(([z]) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(52, 0.1, 0.5), new THREE.MeshStandardMaterial({ color: 0x666666, roughness: 0.7 }));
+    b.position.set(20, 0.05, z); group.add(b);
+  });
+  // Entrance canopy
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(12, 0.05, 4), new THREE.MeshStandardMaterial({ color: 0xa0a0a0, roughness: 0.5 }));
+  canopy.position.set(20, 0.06, -14); group.add(canopy);
+
+  // Trees
+  createTreeRow(group, [-35, 0, -65], 8, 10, 'round', 100);
+  createTreeRow(group, [45, 0, -65], 4, 10, 'round', 150);
+  createTreeRow(group, [-20, 0, 50], 2, 12, 'round', 201);
+  createTreeRow(group, [60, 0, 50], 2, 12, 'cone', 251);
+  createTreeRow(group, [-25, 0, 55], 4, 12, 'mixed', 300);
+  createTreeRow(group, [55, 0, 55], 3, 12, 'mixed', 310);
+
+  // Feature corner trees
+  [[-28, 0, -36, 1.1, 2], [-20, 0, -36, 1.0, 0], [60, 0, -36, 1.1, 3], [72, 0, -36, 1.0, 1]].forEach(([x, y, z, s, ci]) => {
+    createSingleTree(group, [x, y, z], s, ci, ci % 2 === 0 ? 'round' : 'cone');
+  });
+  [[-25, 0, 50, 1.4, 2], [70, 0, 50, 1.3, 0], [-25, 0, -35, 1.2, 3], [70, 0, -35, 1.2, 1]].forEach(([x, y, z, s, ci]) => {
+    createSingleTree(group, [x, y, z], s, ci, ci % 2 === 0 ? 'cone' : 'round');
+  });
+
+  // Street lamps
+  [[-5, 0, -30], [45, 0, -30], [-5, 0, -55], [45, 0, -55], [-20, 0, -48], [-12, 0, -48], [60, 0, -48]].forEach(pos => {
+    createStreetLamp(group, pos);
+  });
+
+  // Grass accent strips
+  [[-22, 0.08, -32, 25], [62, 0.08, -32, 25]].forEach(([x, y, z, w]) => {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, 8), new THREE.MeshStandardMaterial({ color: 0x3d7a34, roughness: 0.95 }));
+    strip.position.set(x, y, z); group.add(strip);
+  });
+
+  // Shrubs/hedges
+  [[-28, -22, -16, -12].map(x => [x, 0.6, -32]), [52, 58, 64, 70].map(x => [x, 0.6, -32])].flat().forEach(([x, y, z]) => {
+    const hedge = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.9 }));
+    hedge.position.set(x, y, z); group.add(hedge);
+  });
+
+  // Grid
+  const grid = new THREE.GridHelper(200, 50, 0x3a5a3a, 0x2a4a2a);
+  grid.position.set(20, 0.005, -30);
+  group.add(grid);
+
+  return group;
+}
+
+function createSingleTree(parent, position, scale = 1, colorIndex = 0, type = 'cone') {
+  const group = new THREE.Group();
+  const color = TREE_COLORS[colorIndex % TREE_COLORS.length];
+
+  if (type === 'cone') {
+    // Trunk
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * scale, 0.36 * scale, 2 * scale, 8), new THREE.MeshStandardMaterial({ color: 0x4a3728, roughness: 0.9 }));
+    trunk.position.y = scale; trunk.castShadow = true; group.add(trunk);
+    // Foliage cone
+    const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.5 * scale, 3 * scale, 8), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    foliage.position.y = 2 * scale + 1.5 * scale; foliage.castShadow = true; group.add(foliage);
+    // Second layer
+    const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(1.2 * scale, 2.1 * scale, 8), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    foliage2.position.y = 2 * scale + 3.3 * scale; group.add(foliage2);
+  } else {
+    // Trunk
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * scale, 0.325 * scale, 1.5 * scale, 8), new THREE.MeshStandardMaterial({ color: 0x5d4e37, roughness: 0.9 }));
+    trunk.position.y = 0.75 * scale; trunk.castShadow = true; group.add(trunk);
+    // Foliage spheres
+    const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.2 * scale, 12, 12), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+    s1.position.set(0, 1.5 * scale + 1 * scale, 0); s1.castShadow = true; group.add(s1);
+    const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.9 * scale, 10, 10), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+    s2.position.set(0.5 * scale, 1.5 * scale + 1.8 * scale, 0.3 * scale); group.add(s2);
+    const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.8 * scale, 10, 10), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+    s3.position.set(-0.4 * scale, 1.5 * scale + 1.5 * scale, -0.4 * scale); group.add(s3);
+  }
+
+  group.position.set(...position);
+  parent.add(group);
+}
+
+function createTreeRow(parent, start, count, spacing, type, seed) {
+  for (let i = 0; i < count; i++) {
+    const treeSeed = seed + i * 17;
+    const treeType = type === 'mixed' ? (seededRandom(treeSeed) > 0.5 ? 'cone' : 'round') : type;
+    const scale = 0.8 + seededRandom(treeSeed + 1) * 0.4;
+    const ci = Math.floor(seededRandom(treeSeed + 2) * TREE_COLORS.length);
+    createSingleTree(parent, [start[0] + i * spacing, start[1], start[2]], scale, ci, treeType);
+  }
+}
+
+function createStreetLamp(parent, position) {
+  const g = new THREE.Group();
+  // Pole
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 6, 8), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.7, roughness: 0.3 }));
+  pole.position.y = 3; g.add(pole);
+  // Arm
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.7 }));
+  arm.position.set(0.75, 5.8, 0); g.add(arm);
+  // Fixture
+  const fixture = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.5 }));
+  fixture.position.set(1.4, 5.5, 0); g.add(fixture);
+  // Light glow
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffdd, emissive: 0xffff88, emissiveIntensity: 0.8 }));
+  glow.position.set(1.4, 5.3, 0); g.add(glow);
+
+  g.position.set(...position);
+  parent.add(g);
+}
+
+function createCar(parent, position, rotation = 0, color = 0x3498db) {
+  const g = new THREE.Group();
+  // Body
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2, 0.6, 1), new THREE.MeshStandardMaterial({ color, metalness: 0.6, roughness: 0.3 }));
+  body.position.y = 0.4; g.add(body);
+  // Cabin
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.9), new THREE.MeshStandardMaterial({ color, metalness: 0.6, roughness: 0.3 }));
+  cabin.position.set(0.1, 0.95, 0); g.add(cabin);
+  // Windows
+  const windows = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 0.92), new THREE.MeshStandardMaterial({ color: 0x1a1a2e, metalness: 0.9, roughness: 0.1 }));
+  windows.position.set(0.1, 0.97, 0); g.add(windows);
+  // Wheels
+  [[0.6, 0.2, 0.5], [-0.6, 0.2, 0.5], [0.6, 0.2, -0.5], [-0.6, 0.2, -0.5]].forEach(([x, y, z]) => {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.15, 12), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 }));
+    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, y, z); g.add(wheel);
+  });
+  // Headlights
+  [[1.01, 0.4, 0.3], [1.01, 0.4, -0.3]].forEach(([x, y, z]) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.15, 0.3), new THREE.MeshStandardMaterial({ color: 0xffffcc, emissive: 0xffffaa, emissiveIntensity: 0.3 }));
+    hl.position.set(x, y, z); g.add(hl);
+  });
+  // Taillights
+  [[-1.01, 0.4, 0.35], [-1.01, 0.4, -0.35]].forEach(([x, y, z]) => {
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.2), new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0xff0000, emissiveIntensity: 0.2 }));
+    tl.position.set(x, y, z); g.add(tl);
+  });
+
+  g.position.set(...position);
+  g.rotation.y = rotation;
+  g.castShadow = true;
+  parent.add(g);
+}
+
+function createCarPark(parent, position, rows, spotsPerRow, seed) {
+  const group = new THREE.Group();
+  const spotWidth = 2.8, spotDepth = 5, aisleWidth = 4;
+
+  for (let row = 0; row < rows; row++) {
+    const rowZ = row * (spotDepth + aisleWidth);
+    const facingOut = row % 2 === 0;
+    for (let spot = 0; spot < spotsPerRow; spot++) {
+      const spotX = spot * spotWidth;
+      const spotSeed = seed + row * 100 + spot;
+
+      // Parking lines
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, spotDepth - 0.5), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      line.position.set(spotX - spotWidth / 2, 0.01, rowZ); group.add(line);
+
+      // Cars (70% occupancy)
+      if (seededRandom(spotSeed) < 0.7) {
+        const carColor = CAR_COLORS[Math.floor(seededRandom(spotSeed + 1) * CAR_COLORS.length)];
+        createCar(group, [spotX, 0, rowZ + (facingOut ? -0.5 : 0.5)], facingOut ? Math.PI / 2 : -Math.PI / 2, carColor);
+      }
+    }
+    // End line
+    const endLine = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, spotDepth - 0.5), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    endLine.position.set(spotsPerRow * spotWidth - spotWidth / 2, 0.01, rowZ); group.add(endLine);
+  }
+
+  group.position.set(...position);
+  parent.add(group);
+}
+
+// ============================================================================
+// BUILDING & ZONES
+// ============================================================================
+function getZoneColor(temp, co2, status) {
+  if (status === 'alarm') return 0xff4444;
+  if (status === 'warning') return 0xffaa00;
+  if (temp < 70) return 0x4488ff;
+  if (temp > 76) return 0xff6644;
+  return 0x44cc44;
+}
+
+function getCO2Color(co2) {
+  if (co2 > 1000) return 0xff4444;
+  if (co2 > 800) return 0xffaa00;
+  return 0x44cc44;
+}
+
+const zoneMeshes = {};
+const zoneLabels = {};
+const equipmentMeshes = {};
+
+function createBuilding() {
+  const buildingGroup = new THREE.Group();
+
+  // Floor plates
+  const floors = TWIN_DATA.assets.filter(a => a.type === 'floor');
+  floors.forEach((floor, idx) => {
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(60, 0.5, 40),
+      new THREE.MeshStandardMaterial({ color: 0x334455, transparent: true, opacity: 0.3 })
+    );
+    plate.position.set(20, idx * 10, 10);
+    plate.receiveShadow = true;
+    buildingGroup.add(plate);
+  });
+
+  // Zones
+  const zones = TWIN_DATA.assets.filter(a => a.type === 'zone' && a.properties?.zoneType !== 'mechanical');
+  zones.forEach(zone => {
+    const pos = zone.pose?.position || { x: 0, y: 0, z: 0 };
+    const area = zone.properties?.area || 1000;
+    const height = zone.properties?.height || 10;
+    const size = Math.sqrt(area / 100);
+
+    const temp = TWIN_DATA.telemetry.find(t => t.assetId === zone.id && t.pointType === 'temperature')?.value || 72;
+    const co2 = TWIN_DATA.telemetry.find(t => t.assetId === zone.id && t.pointType === 'co2')?.value || 400;
+    const color = getZoneColor(temp, co2, zone.status);
+
+    const geo = new THREE.BoxGeometry(size, height, size);
+    const mat = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.4 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(pos.x, pos.y + height / 2, pos.z);
+    mesh.userData = { assetId: zone.id, type: 'zone' };
+    mesh.castShadow = true;
+    buildingGroup.add(mesh);
+    zoneMeshes[zone.id] = mesh;
+
+    // Zone label (sprite)
+    const labelSprite = createTextSprite(zone.name.split(' - ')[0], 'white', 48);
+    labelSprite.position.set(pos.x, pos.y + height + 2, pos.z);
+    labelSprite.scale.set(8, 4, 1);
+    buildingGroup.add(labelSprite);
+
+    // Temperature label
+    const tempStr = `${temp.toFixed(1)}°F`;
+    const tempSprite = createTextSprite(tempStr, colorToHex(color), 40);
+    tempSprite.position.set(pos.x, pos.y + height + 0.5, pos.z);
+    tempSprite.scale.set(6, 3, 1);
+    buildingGroup.add(tempSprite);
+    zoneLabels[zone.id] = { name: labelSprite, temp: tempSprite, height, pos };
+
+    // CO2 indicator sphere
+    const co2Sphere = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 16), new THREE.MeshStandardMaterial({ color: getCO2Color(co2) }));
+    co2Sphere.position.set(pos.x + size / 2 + 1, pos.y + height, pos.z);
+    co2Sphere.userData = { co2Indicator: zone.id };
+    buildingGroup.add(co2Sphere);
+    zoneMeshes[zone.id + '_co2'] = co2Sphere;
+
+    // Alert indicator
+    if (zone.status === 'alarm' || zone.status === 'warning') {
+      const alertSphere = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 16), new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0xff0000, emissiveIntensity: 0.5 }));
+      alertSphere.position.set(pos.x - size / 2 - 1, pos.y + height, pos.z);
+      buildingGroup.add(alertSphere);
+      zoneMeshes[zone.id + '_alert'] = alertSphere;
+    }
+  });
+
+  // AHUs
+  TWIN_DATA.assets.filter(a => a.type === 'ahu').forEach(ahu => {
+    const pos = ahu.pose?.position || { x: 32, y: 2, z: 5 };
+    const power = TWIN_DATA.telemetry.find(t => t.assetId === ahu.id && t.pointType === 'power')?.value || 0;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 5), new THREE.MeshStandardMaterial({ color: 0x666688, metalness: 0.5, roughness: 0.3 }));
+    mesh.position.set(pos.x, pos.y, pos.z);
+    mesh.userData = { assetId: ahu.id, type: 'ahu' };
+    mesh.castShadow = true;
+    buildingGroup.add(mesh);
+    equipmentMeshes[ahu.id] = mesh;
+
+    const label = createTextSprite(ahu.name.split(' ')[0], 'white', 36);
+    label.position.set(pos.x, pos.y + 3, pos.z);
+    label.scale.set(6, 3, 1);
+    buildingGroup.add(label);
+
+    const powerLabel = createTextSprite(`${power.toFixed(1)} kW`, '#88ff88', 32);
+    powerLabel.position.set(pos.x, pos.y + 1.5, pos.z + 2.6);
+    powerLabel.scale.set(5, 2.5, 1);
+    buildingGroup.add(powerLabel);
+  });
+
+  // Chiller
+  TWIN_DATA.assets.filter(a => a.type === 'chiller').forEach(chiller => {
+    const pos = chiller.pose?.position || { x: 35, y: 0, z: 10 };
+    const load = TWIN_DATA.telemetry.find(t => t.assetId === chiller.id && t.pointType === 'chillerLoad')?.value || 0;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(6, 6, 4), new THREE.MeshStandardMaterial({ color: 0x4488aa, metalness: 0.6, roughness: 0.2 }));
+    mesh.position.set(pos.x, pos.y + 3, pos.z);
+    mesh.userData = { assetId: chiller.id, type: 'chiller' };
+    mesh.castShadow = true;
+    buildingGroup.add(mesh);
+    equipmentMeshes[chiller.id] = mesh;
+
+    const label = createTextSprite('冷水机', 'white', 36);
+    label.position.set(pos.x, pos.y + 7, pos.z);
+    label.scale.set(6, 3, 1);
+    buildingGroup.add(label);
+
+    const loadLabel = createTextSprite(`${(load * 100).toFixed(0)}% 负载`, '#88ffff', 32);
+    loadLabel.position.set(pos.x, pos.y + 5.5, pos.z + 2.1);
+    loadLabel.scale.set(5, 2.5, 1);
+    buildingGroup.add(loadLabel);
+  });
+
+  // Boiler
+  TWIN_DATA.assets.filter(a => a.type === 'boiler').forEach(boiler => {
+    const pos = boiler.pose?.position || { x: 38, y: 0, z: 10 };
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(4, 5, 3), new THREE.MeshStandardMaterial({ color: 0xaa6644, metalness: 0.4, roughness: 0.4 }));
+    mesh.position.set(pos.x, pos.y + 2.5, pos.z);
+    mesh.userData = { assetId: boiler.id, type: 'boiler' };
+    mesh.castShadow = true;
+    buildingGroup.add(mesh);
+    equipmentMeshes[boiler.id] = mesh;
+
+    const label = createTextSprite('锅炉', 'white', 30);
+    label.position.set(pos.x, pos.y + 6, pos.z);
+    label.scale.set(5, 2.5, 1);
+    buildingGroup.add(label);
+  });
+
+  return buildingGroup;
+}
+
+function createTextSprite(text, color = 'white', fontSize = 48) {
+  const canvas2d = document.createElement('canvas');
+  const ctx = canvas2d.getContext('2d');
+  canvas2d.width = 512;
+  canvas2d.height = 256;
+
+  ctx.clearRect(0, 0, 512, 256);
+  ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Outline
+  ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+  ctx.lineWidth = 4;
+  ctx.strokeText(text, 256, 128);
+
+  // Fill
+  ctx.fillStyle = color;
+  ctx.fillText(text, 256, 128);
+
+  const texture = new THREE.CanvasTexture(canvas2d);
+  texture.needsUpdate = true;
+
+  const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+  return new THREE.Sprite(mat);
+}
+
+function colorToHex(c) {
+  return '#' + c.toString(16).padStart(6, '0');
+}
+
+// ============================================================================
+// UPDATE FUNCTIONS
+// ============================================================================
+function updateZoneColors() {
+  const zones = TWIN_DATA.assets.filter(a => a.type === 'zone' && a.properties?.zoneType !== 'mechanical');
+  zones.forEach(zone => {
+    const mesh = zoneMeshes[zone.id];
+    if (!mesh) return;
+    const temp = TWIN_DATA.telemetry.find(t => t.assetId === zone.id && t.pointType === 'temperature')?.value || 72;
+    const co2 = TWIN_DATA.telemetry.find(t => t.assetId === zone.id && t.pointType === 'co2')?.value || 400;
+    const color = getZoneColor(temp, co2, zone.status);
+    mesh.material.color.setHex(color);
+
+    const co2Mesh = zoneMeshes[zone.id + '_co2'];
+    if (co2Mesh) co2Mesh.material.color.setHex(getCO2Color(co2));
+  });
+}
+
+function updateLabels() {
+  const zones = TWIN_DATA.assets.filter(a => a.type === 'zone' && a.properties?.zoneType !== 'mechanical');
+  zones.forEach(zone => {
+    const info = zoneLabels[zone.id];
+    if (!info) return;
+    const temp = TWIN_DATA.telemetry.find(t => t.assetId === zone.id && t.pointType === 'temperature')?.value || 72;
+    const co2 = TWIN_DATA.telemetry.find(t => t.assetId === zone.id && t.pointType === 'co2')?.value || 400;
+    const color = getZoneColor(temp, co2, zone.status);
+
+    // Update temp label
+    const tempStr = `${temp.toFixed(1)}°F`;
+    updateSpriteText(info.temp, tempStr, colorToHex(color), 40);
+  });
+}
+
+function updateSpriteText(sprite, text, color, fontSize) {
+  const tex = sprite.material.map;
+  const canvas2d = tex.image;
+  const ctx = canvas2d.getContext('2d');
+  ctx.clearRect(0, 0, 512, 256);
+  ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+  ctx.lineWidth = 4;
+  ctx.strokeText(text, 256, 128);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 256, 128);
+  tex.needsUpdate = true;
+}
+
+function updateZoneHighlights() {
+  // Reset all
+  Object.values(zoneMeshes).forEach(mesh => {
+    if (mesh.material && mesh.userData?.type === 'zone') {
+      mesh.material.opacity = 0.4;
+    }
+  });
+  Object.values(equipmentMeshes).forEach(mesh => {
+    if (mesh.material && mesh.material.emissive) {
+      mesh.material.emissive.setHex(0x000000);
+      mesh.material.emissiveIntensity = 0;
+    }
+  });
+  // Highlight selected
+  if (selectedAsset) {
+    const mesh = zoneMeshes[selectedAsset] || equipmentMeshes[selectedAsset];
+    if (mesh && mesh.material) {
+      if (mesh.userData?.type === 'zone') {
+        mesh.material.opacity = 0.7;
+      } else {
+        mesh.material.emissive = new THREE.Color(0x4488ff);
+        mesh.material.emissiveIntensity = 0.3;
+      }
+    }
+  }
+}
+
+// ============================================================================
+// RAYCASTER (click to select zone)
+// ============================================================================
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+canvas.addEventListener('click', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+  const clickable = [...Object.values(zoneMeshes), ...Object.values(equipmentMeshes)].filter(m => m.userData?.assetId);
+  const intersects = raycaster.intersectObjects(clickable, false);
+
+  if (intersects.length > 0) {
+    const hit = intersects[0].object;
+    if (hit.userData?.assetId) {
+      selectAsset(hit.userData.assetId);
+      return;
+    }
+  }
+  // Click on nothing = deselect
+  selectAsset(null);
+});
+
+// Hover tooltip
+canvas.addEventListener('mousemove', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+  const clickable = [...Object.values(zoneMeshes), ...Object.values(equipmentMeshes)].filter(m => m.userData?.assetId);
+  const intersects = raycaster.intersectObjects(clickable, false);
+
+  const tooltip = document.getElementById('tooltip3d');
+  if (intersects.length > 0 && intersects[0].object.userData?.assetId) {
+    const assetId = intersects[0].object.userData.assetId;
+    const asset = TWIN_DATA.assets.find(a => a.id === assetId);
+    if (asset) {
+      const temp = TWIN_DATA.telemetry.find(t => t.assetId === assetId && t.pointType === 'temperature');
+      const co2 = TWIN_DATA.telemetry.find(t => t.assetId === assetId && t.pointType === 'co2');
+      let text = asset.name;
+      if (temp) text += ` | ${temp.value.toFixed(1)}°F`;
+      if (co2) text += ` | CO2: ${co2.value}ppm`;
+      tooltip.textContent = text;
+      tooltip.style.display = 'block';
+      tooltip.style.left = (event.clientX - canvas.getBoundingClientRect().left + 15) + 'px';
+      tooltip.style.top = (event.clientY - canvas.getBoundingClientRect().top - 10) + 'px';
+      canvas.style.cursor = 'pointer';
+    }
+  } else {
+    tooltip.style.display = 'none';
+    canvas.style.cursor = 'default';
+  }
+});
+
+// ============================================================================
+// INIT & ANIMATION
+// ============================================================================
+const landscape = createLandscape();
+scene.add(landscape);
+
+const building = createBuilding();
+scene.add(building);
+
+function onResize() {
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+// Pulsing selected zone animation
+let clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+
+  // Pulse selected zone
+  const elapsed = clock.getElapsedTime();
+  if (selectedAsset && zoneMeshes[selectedAsset]?.userData?.type === 'zone') {
+    const mesh = zoneMeshes[selectedAsset];
+    mesh.material.opacity = 0.6 + Math.sin(elapsed * 3) * 0.2;
+  }
+
+  // Pulse alert spheres
+  Object.keys(zoneMeshes).forEach(key => {
+    if (key.endsWith('_alert')) {
+      const m = zoneMeshes[key];
+      if (m?.material) m.material.emissiveIntensity = 0.3 + Math.sin(elapsed * 4) * 0.3;
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// ============================================================================
+// INITIAL RENDER
+// ============================================================================
+buildAssetTree();
+renderPanel();
+updateAlertCount();
+document.getElementById('simTime').textContent = '仿真时间: ' + new Date(TWIN_DATA.metadata.simulationTime).toLocaleTimeString('zh-CN');
+
+</script>
+</body>
+</html>
